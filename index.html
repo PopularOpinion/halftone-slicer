@@ -112,7 +112,6 @@ input[type=color]{width:34px;height:26px;flex:none;padding:0;border:1.5px solid 
     <option value="dots">Halftone dots</option>
     <option value="lines">Halftone lines</option>
     <option value="thresh">Hard threshold</option>
-    <option value="photo">Plain photo (duotone)</option>
   </select></div>
   <div class="row"><label>Ink</label><input type="color" id="ink"><label style="width:auto;text-align:right">Background</label><input type="color" id="paper"><button id="invBtn" style="flex:none" aria-pressed="false">Invert</button></div>
   <div id="treatSliders"></div>
@@ -606,6 +605,8 @@ $("rand").addEventListener("click",function(){
     if(P.mixN>1)say("Add more photos to mix images.");
   }
   if(Math.random()<0.5*amt)P.invert=P.invert?0:1;
+  // treatment: pick one of the three (scaled by Random amount)
+  if(Math.random()<amt){var modes=["dots","lines","thresh"];P.mode=modes[Math.floor(Math.random()*modes.length)]}
   if($("randShape").checked){
     var ns;do{ns=1+Math.floor(Math.random()*60)}while(ns===P.shape);
     P.shape=ns;
