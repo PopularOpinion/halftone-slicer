@@ -173,7 +173,7 @@ var $=function(id){return document.getElementById(id)};
 
 var DEF={mixN:1,mix:[],mixSeed:1,aspect:"orig",crop:50,mode:"dots",ink:"#ffecd4",paper:"#101213",dot:5,angle:15,contrast:33,bright:25,invert:0,color:0,
   pattern:"round",stack:"edge",cols:3,rows:2,
-  cScale:286,oScale:191,falloff:1.7,spacing:23,spread:-14,cx:24,cy:79,
+  cScale:190,oScale:150,falloff:1.7,spacing:23,spread:-14,cx:24,cy:79,
   shape:59,shapeSize:40,mag:114,offX:-80,offY:-53,stretch:94,taperX:-57,taperY:-83,twist:15,rotate:0};
 var P=Object.assign({},DEF);
 try{localStorage.removeItem("hslicer");localStorage.removeItem("hslicer_rs")}catch(e){}
@@ -184,7 +184,7 @@ var GROUPS={
  cropSliders:[["crop","Crop position",0,100,1,"%",1]],
  treatSliders:[["dot","Dot size",1,5,0.1,"",1],["angle","Screen angle",0,90,1,"°",1],["contrast","Contrast",-100,100,1,"",1],["bright","Brightness",-100,80,1,"",1],["color","Photo color",0,100,1,"%",1]],
  gridSliders:[["cols","Columns",1,6,1,""],["rows","Rows",1,9,1,""]],
- geoSliders:[["cScale","Center slice scale",10,500,1,"%"],["oScale","Outer slice scale",5,300,1,"%"],["falloff","Falloff curve",0.2,4,0.05,""],["spacing","Slice spacing",0,80,1,"%"],["spread","Outward spread",-50,150,1,"%"],["cx","Center X",0,100,1,"%"],["cy","Center Y",0,100,1,"%"]],
+ geoSliders:[["cScale","Center slice scale",10,190,1,"%"],["oScale","Outer slice scale",5,150,1,"%"],["falloff","Falloff curve",0.2,4,0.05,""],["spacing","Slice spacing",0,80,1,"%"],["spread","Outward spread",-50,150,1,"%"],["cx","Center X",0,100,1,"%"],["cy","Center Y",0,100,1,"%"]],
  shapeSliders:[["shape","Red shape",0,60,1,""],["shapeSize","Shape size",40,200,1,"%"]],
  fxSliders:[["rotate","Artboard rotate",-180,180,1,"°"],["mag","Slice magnification",25,400,1,"%"],["offX","Slice offset X",-100,100,1,"%"],["offY","Slice offset Y",-100,100,1,"%"],["stretch","Center stretch",-90,300,1,"%"],["taperX","Taper X",-100,100,1,"%"],["taperY","Taper Y",-100,100,1,"%"],["twist","Twist",-180,180,1,"°"]]
 };
@@ -559,7 +559,7 @@ $("export").addEventListener("click",function(){
 // ---------- macro randomize ----------
 var SKIP={twist:1,rotate:1,invert:1,shape:1,shapeSize:1,crop:1};
 // narrower ranges where the full slider range mostly produces blank or unreadable output
-var USEFUL={dot:[1,5],contrast:[80,100],bright:[-20,0],cols:[1,6],rows:[1,9],cScale:[40,400],oScale:[20,200],spacing:[0,40],spread:[-20,60],mag:[25,125],stretch:[-50,150]};
+var USEFUL={dot:[1,5],contrast:[80,100],bright:[-20,0],cols:[1,6],rows:[1,9],cScale:[40,190],oScale:[20,150],spacing:[0,40],spread:[-20,60],mag:[25,125],stretch:[-50,150]};
 var hist=[],fut=[];
 function undoLabel(){
   $("undo").disabled=!hist.length;$("undo").textContent=hist.length?"Undo ("+hist.length+")":"Undo";
