@@ -138,7 +138,13 @@ input[type=color]{width:34px;height:26px;flex:none;padding:0;border:1.5px solid 
   <div id="shapeSliders"></div>
   <p class="hint">0 is off. Each step is a different random four-sided shape with a right-angle notch, at its own angle and position.</p>
 
-  <h2>06 / Record video</h2>
+  <h2>06 / Mouths</h2>
+  <label class="chk"><input type="checkbox" id="mouthOn" checked> Keep mouths on top</label>
+  <div class="hint" id="mouthMsg">Face model loads when this is on.</div>
+  <div id="mouthSliders"></div>
+  <p class="hint">Each mouth sits in its own irregular cutout above the slices. Randomize reshapes and moves it.</p>
+
+  <h2>07 / Record video</h2>
   <div class="row"><label>Long side</label><select id="recSize">
     <option value="1080" selected>1080 px</option>
     <option value="1920">1920 px</option>
@@ -152,7 +158,7 @@ input[type=color]{width:34px;height:26px;flex:none;padding:0;border:1.5px solid 
   <label class="chk"><input type="checkbox" id="recAudio" checked> Include sound in video (loop, video and camera mic)</label>
   <div id="recMsg" class="hint">Hit Record, then move sliders, randomize or drag the center. Hit Stop to save.</div>
 
-  <h2>07 / Export still</h2>
+  <h2>08 / Export still</h2>
   <div class="row"><label>Long side</label><select id="expSize">
     <option value="2000">2000 px</option>
     <option value="3000" selected>3000 px</option>
@@ -173,7 +179,7 @@ var $=function(id){return document.getElementById(id)};
 var DEF={mixN:1,mix:[],mixSeed:1,aspect:"orig",crop:50,mode:"dots",ink:"#ffecd4",paper:"#101213",dot:5,angle:15,contrast:33,bright:25,invert:0,color:0,
   pattern:"round",stack:"edge",cols:3,rows:2,
   cScale:190,oScale:150,falloff:1.7,spacing:23,spread:-14,cx:24,cy:79,
-  shape:59,shapeSize:40,mag:114,offX:-80,offY:-53,stretch:94,taperX:-57,taperY:-83,twist:15,rotate:0};
+  shape:59,shapeSize:40,mag:114,offX:-80,offY:-53,stretch:94,taperX:-57,taperY:-83,twist:15,rotate:0,mShape:7,mSize:140,mX:0,mY:0};
 var P=Object.assign({},DEF);
 try{localStorage.removeItem("hslicer");localStorage.removeItem("hslicer_rs")}catch(e){}
 P.mix=[];
@@ -184,6 +190,7 @@ var GROUPS={
  treatSliders:[["dot","Dot size",1,5,0.1,"",1],["angle","Screen angle",0,90,1,"°",1],["contrast","Contrast",-100,100,1,"",1],["bright","Brightness",-100,80,1,"",1],["color","Photo color",0,100,1,"%",1]],
  gridSliders:[["cols","Columns",1,6,1,""],["rows","Rows",1,9,1,""]],
  geoSliders:[["cScale","Center slice scale",10,190,1,"%"],["oScale","Outer slice scale",5,150,1,"%"],["falloff","Falloff curve",0.2,4,0.05,""],["spacing","Slice spacing",0,80,1,"%"],["spread","Outward spread",-50,150,1,"%"],["cx","Center X",0,100,1,"%"],["cy","Center Y",0,100,1,"%"]],
+ mouthSliders:[["mShape","Mouth cutout shape",1,60,1,""],["mSize","Mouth cutout size",100,300,1,"%"],["mX","Mouth shift X",-50,50,1,"%"],["mY","Mouth shift Y",-50,50,1,"%"]],
  shapeSliders:[["shape","Red shape",0,60,1,""],["shapeSize","Shape size",40,200,1,"%"]],
  fxSliders:[["rotate","Artboard rotate",-180,180,1,"°"],["mag","Slice magnification",25,400,1,"%"],["offX","Slice offset X",-100,100,1,"%"],["offY","Slice offset Y",-100,100,1,"%"],["stretch","Center stretch",-90,300,1,"%"],["taperX","Taper X",-100,100,1,"%"],["taperY","Taper Y",-100,100,1,"%"],["twist","Twist",-180,180,1,"°"]]
 };
@@ -227,7 +234,7 @@ function demoImage(){
   blobs.forEach(function(b){var g=x.createRadialGradient(b[0],b[1],0,b[0],b[1],b[2]);g.addColorStop(0,b[3]);g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,900,1200)});
   return c;
 }
-function setImage(src){cur=src;htCache=null;if($("vidSound"))applyVidSound();if(isVid(src)&&src.paused){var p=src.play();if(p&&p.catch)p.catch(function(){})}layout();changed(true);vidUI()}
+function setImage(src){cur=src;htCache=null;MP.faces=[];MP.lastSrc=null;if($("vidSound"))applyVidSound();if(isVid(src)&&src.paused){var p=src.play();if(p&&p.catch)p.catch(function(){})}layout();changed(true);vidUI()}
 function addFiles(files){
   var list=[].slice.call(files).filter(function(f){return /^(image|video)\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp|gif|mov|mp4|m4v|webm)$/i.test(f.name)});
   if(!list.length)return;
@@ -416,6 +423,7 @@ function drawSlices(ctx,W,H,TS){
     ctx.restore();
   }
   ctx.setTransform(1,0,0,1,0,0);
+  drawMouths(ctx,W,H,T);
   drawShape(ctx,W,H);
 }
 
@@ -469,6 +477,69 @@ function drawShape(ctx,W,H){
   ctx.closePath();ctx.fillStyle="#ff1408";ctx.fill();
 }
 
+// ---------- mouths: face landmarks (MediaPipe), each mouth drawn in its own cutout on top ----------
+var MP={lm:null,loading:false,faces:[],lastT:0,lastSrc:null,lastVT:-1,ts:0,lips:null,msg:""};
+var LIPS=[61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+function mouthMsg(t){if(t!==MP.msg){MP.msg=t;$("mouthMsg").textContent=t}}
+function loadFaces(){
+  if(MP.lm||MP.loading)return;
+  MP.loading=true;mouthMsg("Loading face model…");
+  var base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
+  var model="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+  import(base+"/vision_bundle.mjs").then(function(m){
+    return m.FilesetResolver.forVisionTasks(base+"/wasm").then(function(fs){
+      function opts(dg){return{baseOptions:{modelAssetPath:model,delegate:dg},runningMode:"VIDEO",numFaces:4}}
+      return m.FaceLandmarker.createFromOptions(fs,opts("GPU")).catch(function(){return m.FaceLandmarker.createFromOptions(fs,opts("CPU"))}).then(function(lm){
+        var set={};(m.FaceLandmarker.FACE_LANDMARKS_LIPS||[]).forEach(function(c){set[c.start]=1;set[c.end]=1});
+        MP.lips=Object.keys(set).map(Number);if(!MP.lips.length)MP.lips=LIPS;
+        MP.lm=lm;MP.loading=false;MP.lastSrc=null;mouthMsg("Face model ready.");dirty=true;
+      });
+    });
+  }).catch(function(e){MP.loading=false;mouthMsg("Couldn't load the face model ("+((e&&e.message)||"blocked")+").")});
+}
+function detectTick(){
+  if(!$("mouthOn").checked||!MP.lm||!cur)return;
+  var vid=isVid(cur),now=performance.now();
+  if(vid){if(cur.readyState<2||now-MP.lastT<70||(MP.lastSrc===cur&&cur.currentTime===MP.lastVT))return}
+  else if(MP.lastSrc===cur)return;
+  MP.lastT=now;MP.lastSrc=cur;MP.lastVT=vid?cur.currentTime:-1;
+  try{
+    MP.ts=Math.max(MP.ts+1,now);
+    var r=MP.lm.detectForVideo(cur,MP.ts);
+    MP.faces=(r.faceLandmarks||[]).map(function(pts){
+      var x0=1,y0=1,x1=0,y1=0;
+      MP.lips.forEach(function(i){var p=pts[i];if(!p)return;if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y});
+      return{x0:x0,y0:y0,x1:x1,y1:y1};
+    }).filter(function(f){return f.x1>f.x0&&f.y1>f.y0});
+    var n=MP.faces.length;mouthMsg(n?(n===1?"1 mouth found.":n+" mouths found."):"No mouth found.");
+    dirty=true;
+  }catch(e){}
+}
+// source-image coordinates (0-1) to canvas pixels, following the frame crop
+function toFrame(x,y,W,H){var s=dims(cur),f=frameSize(),cs=Math.max(f.w/s.w,f.h/s.h),dw=s.w*cs,dh=s.h*cs,cp=P.crop/100;return[((f.w-dw)*cp+x*dw)/f.w*W,((f.h-dh)*cp+y*dh)/f.h*H]}
+function drawMouths(ctx,W,H,T){
+  if(!$("mouthOn").checked||!MP.faces.length||!T)return;
+  MP.faces.forEach(function(f,fi){
+    var a=toFrame(f.x0,f.y0,W,H),b=toFrame(f.x1,f.y1,W,H);
+    var cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2,hw=(b[0]-a[0])/2*1.15,hh=(b[1]-a[1])/2*1.3;
+    var sh=makeShape(P.mShape+100+fi*7),c=Math.cos(sh.rot),s=Math.sin(sh.rot);
+    var poly=sh.pts.map(function(p){return[p[0]*c-p[1]*s,p[0]*s+p[1]*c]});
+    // grow the cutout until the whole mouth box fits inside it, then apply the size slider
+    var sc=Math.max(hw,hh)*0.4,k=0,corners=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh],[0,-hh],[0,hh],[-hw,0],[hw,0]];
+    function fits(){return corners.every(function(q){return inside([q[0]/sc,q[1]/sc],poly)})}
+    while(!fits()&&k++<80)sc*=1.08;
+    sc*=P.mSize/100;
+    var dx=cx+P.mX/100*W,dy=cy+P.mY/100*H;
+    ctx.save();ctx.translate(dx,dy);
+    ctx.beginPath();poly.forEach(function(p,i){if(i)ctx.lineTo(p[0]*sc,p[1]*sc);else ctx.moveTo(p[0]*sc,p[1]*sc)});ctx.closePath();ctx.clip();
+    ctx.fillStyle=P.paper;ctx.fill();
+    ctx.drawImage(T,0,0,T.width,T.height,-cx,-cy,W,H);
+    ctx.restore();
+  });
+}
+$("mouthOn").addEventListener("change",function(){if($("mouthOn").checked)loadFaces();else mouthMsg("Off.");dirty=true});
+if($("mouthOn").checked)loadFaces();
+
 // ---------- preview loop ----------
 var rec=null;
 var view=$("view"),vctx=view.getContext("2d"),htCache=null,htKey="",dirty=false,dirtyT=false;
@@ -485,7 +556,7 @@ function changed(treat){
   if(treat)dirtyT=true;dirty=true;
 }
 function frame(){
-  kickTick();autoTick();
+  kickTick();autoTick();detectTick();
   if(cur){
     if(ensureSet())dirty=true;
     if(dirty){drawSlices(vctx,view.width,view.height,htCache);dirty=false}
@@ -561,7 +632,7 @@ $("export").addEventListener("click",function(){
 // ---------- macro randomize ----------
 var SKIP={twist:1,rotate:1,invert:1,shape:1,shapeSize:1,crop:1};
 // narrower ranges where the full slider range mostly produces blank or unreadable output
-var USEFUL={dot:[1,5],contrast:[80,100],bright:[-20,0],cols:[1,6],rows:[1,9],cScale:[110,190],oScale:[100,150],spacing:[0,6],spread:[-25,5],mag:[25,125],stretch:[0,150],offX:[-30,30],offY:[-30,30],taperX:[-30,30],taperY:[-30,30]};
+var USEFUL={dot:[1,5],contrast:[80,100],bright:[-20,0],cols:[1,6],rows:[1,9],cScale:[110,190],oScale:[100,150],spacing:[0,6],spread:[-25,5],mag:[25,125],stretch:[0,150],offX:[-30,30],offY:[-30,30],taperX:[-30,30],taperY:[-30,30],mSize:[110,220],mX:[-30,30],mY:[-30,30]};
 var hist=[],fut=[];
 function undoLabel(){
   $("undo").disabled=!hist.length;$("undo").textContent=hist.length?"Undo ("+hist.length+")":"Undo";
