@@ -559,7 +559,7 @@ $("export").addEventListener("click",function(){
 // ---------- macro randomize ----------
 var SKIP={twist:1,rotate:1,invert:1,shape:1,shapeSize:1,crop:1};
 // narrower ranges where the full slider range mostly produces blank or unreadable output
-var USEFUL={dot:[1,5],contrast:[-10,70],bright:[-30,30],cols:[1,6],rows:[1,9],cScale:[40,400],oScale:[20,200],spacing:[0,40],spread:[-20,60],mag:[25,125],stretch:[-50,150]};
+var USEFUL={dot:[1,5],contrast:[80,100],bright:[-20,0],cols:[1,6],rows:[1,9],cScale:[40,400],oScale:[20,200],spacing:[0,40],spread:[-20,60],mag:[25,125],stretch:[-50,150]};
 var hist=[],fut=[];
 function undoLabel(){
   $("undo").disabled=!hist.length;$("undo").textContent=hist.length?"Undo ("+hist.length+")":"Undo";
@@ -591,6 +591,7 @@ $("rand").addEventListener("click",function(){
     var v=P[key]+(target-P[key])*amt,step=d[4];
     v=Math.round(v/step)*step;v=Math.max(d[2],Math.min(d[3],v));
     if(key==="color"&&v>10&&v<80)v=v<45?10:80;
+    if(key==="contrast"||key==="bright")v=Math.max(r[0],Math.min(r[1],v));
     P[key]=parseFloat(v.toFixed(2));
   })});
   var ci=images.indexOf(cur),pool=[];for(var ii=0;ii<images.length;ii++)if(ii!==ci)pool.push(ii);
